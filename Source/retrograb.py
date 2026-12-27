@@ -76,17 +76,20 @@ def main():
                 report["qualities"] = f"FAILED: {e}"
             for svc, url, o in (
                 ("YouTube", "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+                 {"mode": engine.THUMB_ONLY, "quality": "Best", "fmt": "mp4"}),
+                ("YouTube", "https://www.youtube.com/watch?v=jNQXAC9IVRw",
                  {"mode": "Video + Audio", "quality": "144p", "height_limit": 144, "fmt": "mp4", "thumb": True}),
                 ("Spotify", "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT",
                  {"fmt": "mp3", "quality": "128 kbps", "subfolder": False, "skip_existing": False}),
             ):
                 o["folder"] = os.path.join(common.DATA, "selftest_downloads")
+                key = f"{svc} thumbnail" if o.get("mode") == engine.THUMB_ONLY else svc
                 rep = Rep()
                 try:
                     engine.RUNNERS[svc]({"url": url, "opts": o}, rep, threading.Event())
-                    report[svc] = {"ok": True, "files": rep.files}
+                    report[key] = {"ok": True, "files": rep.files}
                 except Exception as e:
-                    report[svc] = {"ok": False, "error": str(e), "log": rep.lines[-15:]}
+                    report[key] = {"ok": False, "error": str(e), "log": rep.lines[-15:]}
         with open(os.path.join(common.DATA, "selftest.json"), "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
         sys.exit(0)

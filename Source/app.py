@@ -28,7 +28,8 @@ IG_PRIVACY = (
 
 LOG_FILE = os.path.join(DATA, "retrograb.log")
 
-MODES = ["Video + Audio", "Video only", "Audio only"]
+THUMB_ONLY = "Thumbnail only"  # same text as in engine.py (imported late, it is slow to load)
+MODES = ["Video + Audio", "Video only", "Audio only", THUMB_ONLY]
 VIDEO_FORMATS = ["mp4", "mkv", "webm"]
 AUDIO_FORMATS = ["mp3", "m4a", "opus", "wav", "flac"]
 VIDEO_QUALITIES = ["Best", "2160p (4K)", "1440p", "1080p", "720p", "480p", "360p", "240p", "144p"]
@@ -369,8 +370,10 @@ class App:
         self.yt_subs = tk.BooleanVar(value=s.get("subs", False))
         self.yt_thumb = tk.BooleanVar(value=s.get("thumb", False))
         R.check(r, "Whole playlist", self.yt_playlist).pack(side="left", padx=(0, 12))
-        R.check(r, "Subtitles", self.yt_subs).pack(side="left", padx=(0, 12))
-        R.check(r, "Embed thumbnail", self.yt_thumb).pack(side="left")
+        self.yt_subs_check = R.check(r, "Subtitles", self.yt_subs)
+        self.yt_subs_check.pack(side="left", padx=(0, 12))
+        self.yt_thumb_check = R.check(r, "Embed thumbnail", self.yt_thumb)
+        self.yt_thumb_check.pack(side="left")
 
     def _ig_panel(self, p):
         s = self.s.get("ig", {})
@@ -498,7 +501,10 @@ class App:
         self._apply_yt_qualities()
         self.yt_fmt_menu.set_values(AUDIO_FORMATS if audio else VIDEO_FORMATS)
         self.yt_q_label.configure(text="Bitrate:" if audio else "Resolution:")
-        self.yt_hint.configure(text=HINTS.get(self.yt_fmt.get(), ""))
+        thumb = self.yt_mode.get() == THUMB_ONLY
+        for w in (self.yt_q_menu, self.yt_fmt_menu, self.yt_subs_check, self.yt_thumb_check):
+            w.configure(state="disabled" if thumb else "normal")
+        self.yt_hint.configure(text="Saves a JPG, no video" if thumb else HINTS.get(self.yt_fmt.get(), ""))
 
     # ---- links go to the right tab, and the YouTube tab shows that video's real qualities
     def _watch_box(self, box):

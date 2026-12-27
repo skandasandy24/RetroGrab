@@ -4,6 +4,7 @@ import os
 import re
 
 import yt_dlp
+from yt_dlp.postprocessor import PostProcessor
 from yt_dlp.utils import DownloadCancelled, sanitize_filename
 
 import spotify
@@ -18,6 +19,7 @@ class JobError(Exception):
     pass
 
 
+THUMB_ONLY = "Thumbnail only"
 VIDEO_SORT = {"mp4": ["ext:mp4:m4a"], "webm": ["ext:webm:webm"], "mkv": ["res"]}
 
 
@@ -147,11 +149,13 @@ def _add_cookies(jar, cookies):
             c.get("path") or "/", True, bool(c.get("secure")), c.get("expires") or None, False, None, None, {}))
 
 
-def _run_ydl(opts, urls, cancel, cookies=None):
+def _run_ydl(opts, urls, cancel, cookies=None, extra_pps=()):
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             if cookies:
                 _add_cookies(ydl.cookiejar, cookies)
+            for pp, when in extra_pps:
+                ydl.add_post_processor(pp, when=when)
             code = ydl.download(urls)
     except DownloadCancelled:
         raise Cancelled()
@@ -201,6 +205,53 @@ def video_qualities(url):
     return labels, heights
 
 
+class PickThumbnail(PostProcessor):
+    """Before anything is saved: keep YouTube's original JPGs, so nothing has to be re-encoded."""
+
+    def __init__(self, rep, cancel):
+        super().__init__()
+        self.rep, self.cancel = rep, cancel
+
+    def run(self, info):
+        if self.cancel.is_set():
+            raise DownloadCancelled("Cancelled by user")
+        idx, n = info.get("playlist_index"), info.get("n_entries") or info.get("playlist_count")
+        self.rep.title((f"[{idx}/{n}] " if idx and n else "") + (info.get("title") or info["id"]))
+        self.rep.status("Saving thumbnail...")
+        thumbs = info.get("thumbnails") or []
+        jpgs = [t for t in thumbs if t["url"].split("?")[0].lower().endswith((".jpg", ".jpeg"))]
+        info["thumbnails"] = jpgs or thumbs  # sorted worst to best; yt-dlp takes the best one that exists
+        return [], info
+
+
+class ThumbnailSaved(PostProcessor):
+    """After the thumbnail is written: report the file, or fail if there wasn't one."""
+
+    def __init__(self, rep):
+        super().__init__()
+        self.rep = rep
+
+    def run(self, info):
+        path = next((t["filepath"] for t in info.get("thumbnails") or [] if t.get("filepath")), None)
+        if not path or not os.path.isfile(path):
+            raise yt_dlp.utils.DownloadError("Couldn't get this video's thumbnail.")
+        idx, n = info.get("playlist_index"), info.get("n_entries") or info.get("playlist_count")
+        self.rep.progress(idx * 100 / n if idx and n else 100, "Thumbnail saved.", "")
+        self.rep.saved(path, "YouTube")
+        return [], info
+
+
+def run_youtube_thumbnail(opts, url, rep, cancel):
+    """Saves only the thumbnail (JPG) of a video, or of every video in a playlist."""
+    opts.update(skip_download=True, writethumbnail=True, ignore_no_formats_error=True)
+    if not opts["noplaylist"] or "/playlist" in url:
+        opts["ignoreerrors"] = "only_download"  # one private video doesn't stop the rest
+    opts["outtmpl"]["pl_thumbnail"] = ""  # not the playlist's own cover
+    opts["postprocessors"] = [{"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"}]
+    _run_ydl(opts, [url], cancel, extra_pps=[(PickThumbnail(rep, cancel), "pre_process"),
+                                             (ThumbnailSaved(rep), "before_dl")])
+
+
 def run_youtube(job, rep, cancel):
     o = job["opts"]
     folder = os.path.join(o["folder"], "YouTube")
@@ -208,6 +259,9 @@ def run_youtube(job, rep, cancel):
     opts["outtmpl"] = {"default": "%(title).150B [%(id)s].%(ext)s",
                        "pl_video": "%(playlist_title).80B/%(playlist_index)03d - %(title).150B [%(id)s].%(ext)s"}
     opts["noplaylist"] = not o.get("playlist")
+    if o["mode"] == THUMB_ONLY:
+        run_youtube_thumbnail(opts, job["url"], rep, cancel)
+        return
     apply_media_choice(opts, o["mode"], o["fmt"], o["quality"], o.get("height_limit"))
     pps = opts["postprocessors"]
     if o.get("subs") and o["mode"] != "Audio only":

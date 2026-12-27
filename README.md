@@ -9,7 +9,7 @@ A Windows 95-style desktop downloader for <b>YouTube</b>, <b>Instagram</b> and <
 Paste a link, pick your options, hit <b>Download</b>.
 </p>
 
-- **YouTube** — videos, Shorts, playlists. Video + audio, video only, or audio only. Resolution from 144p to 4K, MP4 / MKV / WebM, MP3 / M4A / Opus / WAV / FLAC, subtitles and thumbnails.
+- **YouTube** — videos, Shorts, playlists. Video + audio, video only, audio only, or **just the thumbnail** (saved as a JPG in the best size YouTube has). Resolution from 144p to 4K, MP4 / MKV / WebM, MP3 / M4A / Opus / WAV / FLAC, subtitles and thumbnails.
 - **Instagram** — reels, posts and carousels (all photos + videos), or just the audio as MP3.
 - **Spotify** — songs, albums and playlists. Each song is matched on YouTube by title, artist and length, then saved as MP3 / M4A tagged with the Spotify title, artist, album and cover art. If a song exists in several languages (common for Indian film songs: Tamil / Telugu / Hindi / Kannada / Malayalam …), RetroGrab **asks which language you want**, and can remember the choice for a whole album or playlist. *Spotify's own DRM-protected audio is never downloaded.*
 - Paste any link and RetroGrab switches to the right tab by itself. For a single YouTube video, it only lists the qualities that video really has.
